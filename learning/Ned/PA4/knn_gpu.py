@@ -18,8 +18,10 @@ from kNN import (
 
 try:
     import cupy as cp
+    cp.zeros(1)
     gpuReady = True
-except ImportError:
+except Exception:
+    cp = None
     gpuReady = False
 
 scriptDir = os.path.dirname(os.path.abspath(__file__))
