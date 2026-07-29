@@ -1,0 +1,18 @@
+classifiers:
+  - k: 3
+    distance: euclidean
+    randomFeatureSubsetToggle: false
+    binaryRelevanceToggle: false
+  - k: 4
+    distance: manhattan
+    randomFeatureSubsetToggle: false
+    binaryRelevanceToggle: false
+  - k: 3
+    distance: minkowski
+    p: 3.0
+    randomFeatureSubsetToggle: true
+    binaryRelevanceToggle: false
+  - k: 3
+    distance: euclidean
+    randomFeatureSubsetToggle: false
+    binaryRelevanceToggle: true
