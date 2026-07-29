@@ -1,0 +1,67 @@
+# https://taskfile.dev
+#
+# Every task runs through `uv run`, which automatically creates/syncs the
+# project virtual environment from pyproject.toml + uv.lock on first use.
+# No manual pip/venv management is needed -- just install uv and task.
+#
+# Override the shared variables per invocation, e.g.:
+#   task pa1 DATA=learning/resources/data/medium.arff K=5 DISTANCE=3 P=4
+version: '3'
+
+vars:
+  DATA: 'learning/resources/data/small.arff'
+  K: '3'
+  DISTANCE: '1' # 1=euclidean, 2=manhattan, 3=minkowski
+  P: '3.0'      # minkowski exponent, only used when DISTANCE=3
+  # Tasks run inside each assignment's directory so output files land next to
+  # the scripts. This resolves DATA (root-relative or absolute) to an
+  # absolute path so it works from any task directory.
+  DATA_ABS: '{{if hasPrefix "/" .DATA}}{{.DATA}}{{else}}{{.ROOT_DIR}}/{{.DATA}}{{end}}'
+
+tasks:
+  default:
+    cmds:
+      - task: test
+
+  setup:
+    desc: Create/sync the uv-managed virtual environment
+    cmds:
+      - uv sync
+
+  test:
+    desc: Run every programming assignment (PA1-PA4) against the small dataset
+    cmds:
+      - task: pa1
+      - task: pa2
+      - task: pa3
+      - task: pa4
+
+  pa1:
+    desc: 'PA1: kNN with leave-one-out validation (stdlib only)'
+    dir: learning/Ned/PA1
+    cmds:
+      - uv run kNN.py {{.DATA_ABS}} --distance {{.DISTANCE}} --k {{.K}} --p {{.P}}
+
+  pa2:
+    desc: 'PA2: kNN report with per-class metrics, time, and memory usage'
+    dir: learning/Ned/PA2
+    cmds:
+      - uv run kNN_report.py {{.DATA_ABS}} --distance {{.DISTANCE}} --k {{.K}} --p {{.P}}
+
+  pa3:
+    desc: 'PA3: ensemble of three kNNs with different distance metrics'
+    dir: learning/Ned/PA3
+    cmds:
+      - uv run kNN_ensemble.py {{.DATA_ABS}}
+
+  pa4:
+    desc: 'PA4: GPU kNN vs CPU baseline (falls back to CPU without cupy)'
+    dir: learning/Ned/PA4
+    cmds:
+      - uv run knn_gpu.py {{.DATA_ABS}} --k {{.K}}
+
+  pa4:gpu:
+    desc: 'PA4 with cupy installed (requires CUDA 12 hardware/drivers)'
+    dir: learning/Ned/PA4
+    cmds:
+      - uv run --extra pa4-gpu knn_gpu.py {{.DATA_ABS}} --k {{.K}}

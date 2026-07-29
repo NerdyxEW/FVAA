@@ -5,8 +5,10 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-pa2 = ["matplotlib>=3.8"]
-pa4-gpu = ["cupy-cuda12x>=13.0"]
+# GPU support is opt-in because it requires CUDA hardware/drivers.
+# The [ctk] extra bundles CUDA toolkit headers from PyPI so no system
+# CUDA install is needed. Run with: task pa4:gpu
+pa4-gpu = ["cupy-cuda12x[ctk]>=13.0"]
 
 [tool.uv]
 package = false

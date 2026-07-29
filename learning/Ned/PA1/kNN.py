@@ -1,37 +1,56 @@
 # uv run kNN.py ../../resources/data/small.arff --distance 1 --k 3
 # uv run kNN.py ../../resources/data/small.arff --distance 3 --k 3 --p 4
+import argparse
 import math
-import sys
 import time
 
-def euclideanDistance(a, b): return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(len(a))))
+def euclideanDistance(a, b): return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
-def manhattanDistance(a, b): return sum(abs(a[i] - b[i]) for i in range(len(a)))
+def manhattanDistance(a, b): return sum(abs(x - y) for x, y in zip(a, b))
 
-def minkowskiDistance(a, b, p): return sum(abs(a[i] - b[i]) ** p for i in range(len(a))) ** (1 / p)
+def minkowskiDistance(a, b, p): return sum(abs(x - y) ** p for x, y in zip(a, b)) ** (1 / p)
 
-def getAllDistances(testPoint, features, distFunc): return [(distFunc(testPoint, feature), idx) for idx, feature in enumerate(features)]
+def getDistFunc(distFlag, pVal):
+    if distFlag == 1: return 'euclidean', 2.0, euclideanDistance
+    if distFlag == 2: return 'manhattan', 1.0, manhattanDistance
+    return 'minkowski', pVal, lambda a, b: minkowskiDistance(a, b, pVal)
 
-def getKNearest(distances, k): return sorted(distances, key=lambda d: d[0])[:k]
+def getArffData(filename):
+    features, labels = [], []
+    inData = False
+    with open(filename) as file:
+        for line in file:
+            line = line.strip().lower()
+            if line.startswith('@data'):
+                inData = True
+            elif inData and line and not line.startswith('@'):
+                values = line.split(',')
+                features.append([float(v) for v in values[:-1]])
+                labels.append(values[-1].strip())
+    return features, labels
 
-def getNeighborVotes(kNearest, trainLabels):
+def predictLabel(distances, trainLabels, k):
+    """Majority vote over the k nearest (distance, trainIndex) pairs."""
+    kNearest = sorted(distances)[:min(k, len(distances))]
     votes = {}
     for _, idx in kNearest:
         label = trainLabels[idx]
         votes[label] = votes.get(label, 0) + 1
-    return votes
-
-def predictLabel(kNearest, trainLabels):
-    votes = getNeighborVotes(kNearest, trainLabels)
     maxVotes = max(votes.values())
     tied = [label for label, count in votes.items() if count == maxVotes]
     if len(tied) == 1:
-        return tied[0], votes
-    for _, idx in kNearest:
-        if trainLabels[idx] in tied:
-            return trainLabels[idx], votes
+        return tied[0]
+    # break ties in favor of the closest neighbor
+    return next(trainLabels[idx] for _, idx in kNearest if trainLabels[idx] in tied)
 
-def getUniqueClasses(labels): return sorted(set(labels))
+def runLeaveOneOut(features, labels, k, distFunc):
+    predictions = []
+    for i, testPoint in enumerate(features):
+        trainFeatures = features[:i] + features[i + 1:]
+        trainLabels = labels[:i] + labels[i + 1:]
+        distances = [(distFunc(testPoint, f), j) for j, f in enumerate(trainFeatures)]
+        predictions.append((labels[i], predictLabel(distances, trainLabels, k)))
+    return predictions
 
 def buildConfusionMatrix(predictions, classes):
     matrix = {actual: {pred: 0 for pred in classes} for actual in classes}
@@ -39,134 +58,55 @@ def buildConfusionMatrix(predictions, classes):
         matrix[actual][predicted] += 1
     return matrix
 
+def getAccuracy(matrix, classes):
+    total = sum(matrix[a][p] for a in classes for p in classes)
+    correct = sum(matrix[c][c] for c in classes)
+    return correct, total, correct / total if total else 0.0
+
 def formatConfusionMatrix(matrix, classes):
     labelWidth = max(len(c) for c in classes + ['actual \\ pred'])
     colWidth = max(6, max(len(c) for c in classes))
-    header = ' ' * (labelWidth + 2) + '  '.join(c.rjust(colWidth) for c in classes)
-    lines = [header]
+    lines = [' ' * (labelWidth + 2) + '  '.join(c.rjust(colWidth) for c in classes)]
     for actual in classes:
-        row = actual.ljust(labelWidth) + '  ' + '  '.join(str(matrix[actual][pred]).rjust(colWidth) for pred in classes)
-        lines.append(row)
+        lines.append(actual.ljust(labelWidth) + '  ' + '  '.join(str(matrix[actual][pred]).rjust(colWidth) for pred in classes))
     return '\n'.join(lines)
 
-def buildResultsReport(arffPath, distName, distFlag, kVal, pVal, elapsed, matrix, classes):
-    total = sum(matrix[a][p] for a in classes for p in classes)
-    correct = sum(matrix[c][c] for c in classes)
-    accuracy = correct / total if total else 0.0
-    pLine = f"p (minkowski exponent): {pVal}" if distFlag == 3 else f"p (minkowski exponent): n/a (not used for {distName})"
-    return '\n'.join([
-        f"arff file: {arffPath}",
-        f"distance metric: {distName} ({distFlag})",
-        f"k (nearest neighbors): {kVal}",
-        pLine,
+def parseArgs(defaultOutput='knn_results.txt'):
+    parser = argparse.ArgumentParser(description='kNN classifier with leave-one-out validation')
+    parser.add_argument('arffFile', help='path to training data in ARFF format')
+    parser.add_argument('--distance', type=int, choices=[1, 2, 3], required=True, help='1=euclidean, 2=manhattan, 3=minkowski')
+    parser.add_argument('--k', type=int, required=True, help='number of nearest neighbors')
+    parser.add_argument('--p', type=float, default=3.0, help='minkowski exponent (only used with --distance 3)')
+    parser.add_argument('--output', default=defaultOutput, help='results file path')
+    return parser.parse_args()
+
+if __name__ == '__main__':
+    args = parseArgs()
+    distName, pVal, distFunc = getDistFunc(args.distance, args.p)
+    features, labels = getArffData(args.arffFile)
+
+    startTime = time.time()
+    predictions = runLeaveOneOut(features, labels, args.k, distFunc)
+    elapsed = time.time() - startTime
+
+    classes = sorted(set(labels))
+    matrix = buildConfusionMatrix(predictions, classes)
+    correct, total, accuracy = getAccuracy(matrix, classes)
+
+    report = '\n'.join([
+        f"arff file: {args.arffFile}",
+        f"distance metric: {distName} ({args.distance})",
+        f"k (nearest neighbors): {args.k}",
+        f"p (minkowski exponent): {pVal if args.distance == 3 else 'n/a'}",
         f"operation time: {elapsed:.6f} seconds",
         "",
         "confusion matrix (rows=actual, columns=predicted):",
         formatConfusionMatrix(matrix, classes),
         "",
-        "compiled metrics:",
         f"accuracy: {correct}/{total} ({accuracy:.4f})",
     ])
 
-def runLeaveOneOut(features, labels, k, distFunc):
-    predictions = []
-    for i in range(len(features)):
-        testPoint = features[i]
-        actual = labels[i]
-        trainFeatures = [features[j] for j in range(len(features)) if j != i]
-        trainLabels = [labels[j] for j in range(len(labels)) if j != i]
-        effectiveK = min(k, len(trainFeatures))
-        allDistances = getAllDistances(testPoint, trainFeatures, distFunc)
-        kNearest = getKNearest(allDistances, effectiveK)
-        predicted, _ = predictLabel(kNearest, trainLabels)
-        predictions.append((actual, predicted))
-    return predictions
-
-def getArffData(filename):
-    features,labels = [],[]
-    data = False
-    with open(filename, 'r') as file:
-        for line in file:
-            line = line.strip().lower()
-            if not line: continue
-            if line.startswith('@data'): data = True; continue
-            if line.startswith('@'): continue
-            if data:
-                p = line.split(',')
-                features.append([float(v) for v in p[:-1]])
-                labels.append(p[-1].strip())
-    return features,labels
-
-def printUsage():
-    print("command: python3 kNN.py <arff_file> --distance <1 or 2 or 3> --k <int> [--p <float>]")
-    print("  <arff_file>  : path to training data in ARFF format")
-    print("  --distance   : distance metric (1=euclidean, 2=manhattan, 3=minkowski)")
-    print("  --k          : number of nearest neighbors to select")
-    print("  --p          : minkowski exponent (only used when --distance 3; default 3.0)")
-    print("  --output     : results file path (default: knn_results.txt)")
-
-def parseArgs(argv):
-    if len(argv) < 6:
-        printUsage()
-        sys.exit(1)
-
-    arffPath, distFlag, kVal, pVal, outputPath = argv[1], None, None, 3.0, 'knn_results.txt'
-    i = 2
-    while i < len(argv):
-        if argv[i] == '--distance' and i + 1 < len(argv):
-            try: distFlag = int(argv[i + 1])
-            except ValueError: distFlag = None
-            i += 2
-        elif argv[i] == '--k' and i + 1 < len(argv):
-            try: kVal = int(argv[i + 1])
-            except ValueError: kVal = None
-            i += 2
-        elif argv[i] == '--p' and i + 1 < len(argv):
-            try: pVal = float(argv[i + 1])
-            except ValueError: pVal = 3.0
-            i += 2
-        elif argv[i] == '--output' and i + 1 < len(argv):
-            outputPath = argv[i + 1]
-            i += 2
-        else:
-            print(f"error, unknown or incomplete argument: {argv[i]}")
-            printUsage()
-            sys.exit(1)
-
-    if distFlag not in [1, 2, 3] or kVal is None:
-        print("missing or invalid --distance (1|2|3) and/or --k <int>")
-        printUsage()
-        sys.exit(1)
-
-    return arffPath, distFlag, kVal, pVal, outputPath
-
-def getDistFunc(distFlag, pVal):
-    distName = 'euclidean' if distFlag == 1 else 'manhattan' if distFlag == 2 else 'minkowski'
-    pVal = 2.0 if distFlag == 1 else 1.0 if distFlag == 2 else pVal
-    distFunc = (
-        euclideanDistance if distFlag == 1
-        else manhattanDistance if distFlag == 2
-        else lambda a, b: minkowskiDistance(a, b, pVal)
-    )
-    return distName, pVal, distFunc
-
-if __name__ == '__main__':
-    arffPath, distFlag, kVal, pVal, outputPath = parseArgs(sys.argv)
-    distName, pVal, distFunc = getDistFunc(distFlag, pVal)
-
-    features, labels = getArffData(arffPath)
-
-    startTime = time.time()
-    predictions = runLeaveOneOut(features, labels, kVal, distFunc)
-    endTime = time.time()
-
-    classes = getUniqueClasses(labels)
-    confusionMatrix = buildConfusionMatrix(predictions, classes)
-    elapsed = endTime - startTime
-    resultsReport = buildResultsReport(arffPath, distName, distFlag, kVal, pVal, elapsed, confusionMatrix, classes)
-
-    with open(outputPath, 'w') as file:
-        file.write(resultsReport + '\n')
-
-    print(resultsReport)
-    print(f"\nresults written to: {outputPath}")
+    with open(args.output, 'w') as file:
+        file.write(report + '\n')
+    print(report)
+    print(f"\nresults written to: {args.output}")
