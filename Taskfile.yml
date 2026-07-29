@@ -13,12 +13,10 @@ vars:
   K: '3'
   DISTANCE: '1' # 1=euclidean, 2=manhattan, 3=minkowski
   P: '3.0'      # minkowski exponent, only used when DISTANCE=3
-  CONFIG: 'learning/Ned/PA3/classifiers.yaml'
   # Tasks run inside each assignment's directory so output files land next to
-  # the scripts. These resolve DATA/CONFIG (root-relative or absolute) to
-  # absolute paths so they work from any task directory.
+  # the scripts. This resolves DATA (root-relative or absolute) to an
+  # absolute path so it works from any task directory.
   DATA_ABS: '{{if hasPrefix "/" .DATA}}{{.DATA}}{{else}}{{.ROOT_DIR}}/{{.DATA}}{{end}}'
-  CONFIG_ABS: '{{if hasPrefix "/" .CONFIG}}{{.CONFIG}}{{else}}{{.ROOT_DIR}}/{{.CONFIG}}{{end}}'
 
 tasks:
   default:
@@ -45,16 +43,16 @@ tasks:
       - uv run kNN.py {{.DATA_ABS}} --distance {{.DISTANCE}} --k {{.K}} --p {{.P}}
 
   pa2:
-    desc: 'PA2: kNN report with metrics, memory, and matplotlib plots'
+    desc: 'PA2: kNN report with per-class metrics, time, and memory usage'
     dir: learning/Ned/PA2
     cmds:
       - uv run kNN_report.py {{.DATA_ABS}} --distance {{.DISTANCE}} --k {{.K}} --p {{.P}}
 
   pa3:
-    desc: 'PA3: kNN ensemble driven by a YAML classifier config'
+    desc: 'PA3: ensemble of three kNNs with different distance metrics'
     dir: learning/Ned/PA3
     cmds:
-      - uv run kNN_ensemble.py {{.DATA_ABS}} {{.CONFIG_ABS}}
+      - uv run kNN_ensemble.py {{.DATA_ABS}}
 
   pa4:
     desc: 'PA4: GPU kNN vs CPU baseline (falls back to CPU without cupy)'
@@ -67,9 +65,3 @@ tasks:
     dir: learning/Ned/PA4
     cmds:
       - uv run --extra pa4-gpu knn_gpu.py {{.DATA_ABS}} --k {{.K}}
-
-  pa4:benchmark:
-    desc: 'PA4 benchmark across small/medium/large datasets (slow on CPU)'
-    dir: learning/Ned/PA4
-    cmds:
-      - uv run --extra pa4-gpu knn_gpu.py --benchmark --k {{.K}}

@@ -1,11 +1,11 @@
-arff file: ../../resources/data/small.arff
+arff file: /home/galberghini/workspaces/FVAA/learning/resources/data/small.arff
 k: 3
-gpu enabled: False
-cpu operation time: 0.132522 seconds
-gpu operation time: 0.131225 seconds
+gpu enabled: True
+cpu operation time: 0.160800 seconds
+gpu operation time: 0.122364 seconds
+speedup (cpu time / gpu time): 1.3141x
 predictions matching cpu: 336/336
 verification: passed
-speedup (cpu time / gpu time): 1.0099x
 
 gpu confusion matrix (rows=actual, columns=predicted):
                     0       1       2       3       4       5       6       7
@@ -18,9 +18,4 @@ gpu confusion matrix (rows=actual, columns=predicted):
 6                   0       0       0       0       0       0       5       0
 7                   7       2       1       0       2       2       0      38
 
-compiled metrics (gpu):
 accuracy: 270/336 (0.8036)
-
-compiled metrics (cpu baseline):
-accuracy: 270/336 (0.8036)
-
