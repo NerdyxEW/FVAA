@@ -2,10 +2,14 @@
 name = "fvaa"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "matplotlib>=3.8",
+    "pyyaml>=6.0",
+]
 
 [project.optional-dependencies]
-pa2 = ["matplotlib>=3.8"]
+# GPU support is opt-in because it requires CUDA hardware/drivers.
+# Run with: uv run --extra pa4-gpu learning/Ned/PA4/knn_gpu.py ...
 pa4-gpu = ["cupy-cuda12x>=13.0"]
 
 [tool.uv]
