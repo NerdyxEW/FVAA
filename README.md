@@ -52,4 +52,6 @@ All assignments are stdlib-only except PA4's optional GPU support.
 | PA4 | `learning/Ned/PA4/knn_gpu.py` | optional cupy (`--extra pa4-gpu`) |
 
 Data files live in `learning/resources/data/` (`small.arff`, `medium.arff`,
-`large.arff`).
+`large.arff`). Drifting stream versions of the same data (`small_stream.arff`,
+`medium_stream.arff`) are produced by `learning/resources/generate_stream.py`
+(`task generate-stream`).
