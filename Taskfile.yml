@@ -65,3 +65,9 @@ tasks:
     dir: learning/Ned/PA4
     cmds:
       - uv run --extra pa4-gpu knn_gpu.py {{.DATA_ABS}} --k {{.K}}
+
+  generate-stream:
+    desc: 'Regenerate drifting stream ARFF files from small.arff and medium.arff'
+    cmds:
+      - uv run python learning/resources/generate_stream.py learning/resources/data/small.arff --output learning/resources/data/small_stream.arff --length 800 --drift 400 --seed 5
+      - uv run python learning/resources/generate_stream.py learning/resources/data/medium.arff --output learning/resources/data/medium_stream.arff --length 2000 --drift 1000 --seed 5
